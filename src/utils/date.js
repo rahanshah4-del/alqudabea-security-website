@@ -107,3 +107,15 @@ export function dateRange(start, end) {
   }
   return dates;
 }
+
+/**
+ * Format a Firestore Timestamp (or Date / epoch ms) in Asia/Bahrain.
+ * Defaults to 'HH:MM'. Pass extra Intl.DateTimeFormat options to change
+ * the output (e.g. { month: 'short', day: 'numeric' }).
+ */
+export function formatTimestampInBahrain(ts, opts = {}) {
+  if (!ts) { return '—'; }
+  const d = ts && typeof ts.toDate === 'function' ? ts.toDate() : new Date(ts);
+  if (Number.isNaN(d.getTime())) { return '—'; }
+  return new Intl.DateTimeFormat('en-US', { timeZone: BAHRAIN_TIME_ZONE, hour: '2-digit', minute: '2-digit', ...opts }).format(d);
+}

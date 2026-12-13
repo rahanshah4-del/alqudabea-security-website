@@ -238,14 +238,14 @@ export function useRoster() {
 
   // ── Entry actions ──────────────────────────────────────────
   const saveEntry = useCallback(async (entry, mode, id) => {
-    const payload = { ...entry, status: entry.status || 'scheduled' };
+    const payload = { ...entry, status: entry.status || 'scheduled', statusSource: 'manual' };
     if (mode === 'edit' && id) {await RosterAPI.update(id, payload);}
     else {await RosterAPI.add(payload);}
   }, []);
 
   const deleteEntry = useCallback(async (id) => { await RosterAPI.delete(id); }, []);
 
-  const markStatus = useCallback(async (id, status) => { await RosterAPI.update(id, { status }); }, []);
+  const markStatus = useCallback(async (id, status) => { await RosterAPI.update(id, { status, statusSource: 'manual' }); }, []);
 
   const duplicateEntry = useCallback((entry) => {
     openEntryModal({
@@ -264,7 +264,7 @@ export function useRoster() {
   }, [entries]);
 
   const bulkStatus = useCallback(async (ids, status) => {
-    await Promise.all(ids.map((id) => RosterAPI.update(id, { status })));
+    await Promise.all(ids.map((id) => RosterAPI.update(id, { status, statusSource: 'manual' })));
     setSelectedIds([]);
     setNotice(`Updated ${ids.length} entries.`);
   }, []);

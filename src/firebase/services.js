@@ -5,6 +5,7 @@
 import { db, storage } from '@/firebase/config';
 import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, orderBy, limit, serverTimestamp, onSnapshot } from 'firebase/firestore';
 import { where, writeBatch } from 'firebase/firestore';
+import { runTransaction, Timestamp } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 
 function handleError(op, err) {
@@ -84,11 +85,133 @@ export const SitesAPI = {
   listen: (cb) => listenCollection('sites', cb),
 };
 
+async function attendanceCreateIfMissing(id, data) {
+  checkDb();
+  return runTransaction(db, async (tx) => {
+    const ref = doc(db, 'attendance', id);
+    const snap = await tx.get(ref);
+    if (snap.exists()) { return false; }
+    tx.set(ref, { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return true;
+  });
+}
+
+function attendanceHistoryPatch(existing, patch, historyEntry) {
+  const history = Array.isArray(existing.history) ? existing.history : [];
+  const update = { ...patch, updatedAt: serverTimestamp() };
+  if (historyEntry) { update.history = [...history, historyEntry]; }
+  return update;
+}
+
 export const AttendanceAPI = {
   getAll: () => getCollection('attendance'),
   clockIn: (guardId, data) => addDocument('attendance', { guardId, type: 'in', timestamp: serverTimestamp(), ...data }),
   clockOut: (guardId, data) => addDocument('attendance', { guardId, type: 'out', timestamp: serverTimestamp(), ...data }),
   listen: (cb) => listenCollection('attendance', cb),
+
+  // ── Range reads (non-swallowing) ────────────────────────
+  getForRange: async (start, end) => {
+    checkDb();
+    const q = query(collection(db, 'attendance'), where('date', '>=', start), where('date', '<=', end));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  },
+
+  listenForRange: (start, end, callback, onError) => {
+    checkDb();
+    const q = query(collection(db, 'attendance'), where('date', '>=', start), where('date', '<=', end));
+    return onSnapshot(
+      q,
+      (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => { if (onError) { onError(err); } else { console.error('[Attendance] listenForRange failed:', err.message); } },
+    );
+  },
+
+  // ── Settings ────────────────────────────────────────────
+  getSettings: async () => {
+    checkDb();
+    const snap = await getDoc(doc(db, 'company', 'attendanceSettings'));
+    return snap.exists() ? snap.data() : null;
+  },
+
+  saveSettings: async (settings) => {
+    checkDb();
+    await setDoc(doc(db, 'company', 'attendanceSettings'), { ...settings, updatedAt: serverTimestamp() }, { merge: true });
+  },
+
+  // ── Transactions ────────────────────────────────────────
+  createIfMissing: (id, data) => attendanceCreateIfMissing(id, data),
+
+  bulkCreateIfMissing: async (rows) => {
+    checkDb();
+    let created = 0;
+    let skipped = 0;
+    for (const row of rows) {
+      const id = row.id;
+      const { id: _id, ...data } = row;
+      if (await attendanceCreateIfMissing(id, data)) { created += 1; } else { skipped += 1; }
+    }
+    return { created, skipped };
+  },
+
+  clockInTx: async (id, patch, historyEntry) => {
+    checkDb();
+    return runTransaction(db, async (tx) => {
+      const ref = doc(db, 'attendance', id);
+      const snap = await tx.get(ref);
+      const h = historyEntry || { at: Timestamp.now(), field: 'clockIn' };
+      if (!snap.exists()) {
+        tx.set(ref, { ...patch, createdAt: serverTimestamp(), updatedAt: serverTimestamp(), history: [h] });
+      } else {
+        const existing = snap.data();
+        const p = { ...patch };
+        if (existing.clockIn) { delete p.clockIn; }
+        tx.update(ref, attendanceHistoryPatch(existing, p, h));
+      }
+      return { id };
+    });
+  },
+
+  clockOutTx: async (id, patch, historyEntry) => {
+    checkDb();
+    return runTransaction(db, async (tx) => {
+      const ref = doc(db, 'attendance', id);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) { throw new Error(`Attendance record ${id} not found`); }
+      const existing = snap.data();
+      const p = { ...patch };
+      if (existing.clockOut) { delete p.clockOut; }
+      const h = historyEntry || { at: Timestamp.now(), field: 'clockOut' };
+      tx.update(ref, attendanceHistoryPatch(existing, p, h));
+      return { id };
+    });
+  },
+
+  updateWithHistoryTx: async (id, patch, historyEntry) => {
+    checkDb();
+    return runTransaction(db, async (tx) => {
+      const ref = doc(db, 'attendance', id);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) { throw new Error(`Attendance record ${id} not found`); }
+      const existing = snap.data();
+      tx.update(ref, attendanceHistoryPatch(existing, patch, historyEntry));
+      return { id };
+    });
+  },
+
+  applyAutoPatchTx: async (id, patch) => {
+    checkDb();
+    return runTransaction(db, async (tx) => {
+      const ref = doc(db, 'attendance', id);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) { return false; }
+      const existing = snap.data();
+      if (existing.source !== 'auto') { return false; }
+      if (Array.isArray(existing.history) && existing.history.length > 0) { return false; }
+      tx.update(ref, { ...patch, updatedAt: serverTimestamp() });
+      return true;
+    });
+  },
 };
 
 export const IncidentsAPI = {

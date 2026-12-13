@@ -7,6 +7,7 @@
 import { db } from '@/firebase/config';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
 import { RosterAPI } from '@/firebase/services';
+import { AttendanceAPI } from '@/firebase/services';
 
 function mapDocs(snap) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -128,4 +129,22 @@ export async function getShiftTemplates() {
   if (!db) { throw new Error('Firebase not configured'); }
   const snap = await getDocs(collection(db, 'shifts'));
   return mapDocs(snap);
+}
+
+// ── Attendance ────────────────────────────────────────────
+
+/**
+ * Fetch attendance records for a date range (inclusive 'YYYY-MM-DD').
+ * Non-swallowing — errors propagate to the caller.
+ */
+export async function getAttendanceForRange(start, end) {
+  return AttendanceAPI.getForRange(start, end);
+}
+
+/**
+ * Fetch the attendance settings doc (company/attendanceSettings).
+ * Returns null when the doc is missing.
+ */
+export async function getAttendanceSettings() {
+  return AttendanceAPI.getSettings();
 }

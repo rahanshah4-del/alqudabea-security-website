@@ -1,0 +1,28 @@
+import { Search } from 'lucide-react';
+import { ATT_STATUSES, ATT_STATUS_LABELS } from '@/admin/attendanceUtils';
+
+const selectCls = 'rounded-xl border border-theme-muted bg-surface-raised px-3 py-2 text-xs text-theme-secondary focus:border-accent-500 focus:outline-none';
+
+export function Filters({ a }) {
+  const { search, setSearch, fGuard, setFGuard, guards, fSite, setFSite, sites, fStatus, setFStatus } = a;
+  return (
+    <div className="flex flex-wrap gap-3">
+      <div className="relative min-w-[200px] flex-1">
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-theme-muted" />
+        <input type="text" placeholder="Search guard, site, or date…" value={search} onChange={(e) => setSearch(e.target.value)} className="w-full rounded-xl border border-theme-muted bg-surface-raised py-2.5 pl-10 pr-4 text-sm text-theme-primary placeholder:text-theme-muted focus:border-accent-500 focus:outline-none" />
+      </div>
+      <select value={fGuard} onChange={(e) => setFGuard(e.target.value)} className={selectCls} aria-label="Filter by guard">
+        <option value="">All guards</option>
+        {guards.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+      </select>
+      <select value={fSite} onChange={(e) => setFSite(e.target.value)} className={selectCls} aria-label="Filter by site">
+        <option value="">All sites</option>
+        {sites.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      </select>
+      <select value={fStatus} onChange={(e) => setFStatus(e.target.value)} className={selectCls} aria-label="Filter by status">
+        <option value="">All statuses</option>
+        {ATT_STATUSES.map((s) => <option key={s} value={s}>{ATT_STATUS_LABELS[s]}</option>)}
+      </select>
+    </div>
+  );
+}
