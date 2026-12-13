@@ -4,6 +4,7 @@
  */
 import { db, storage } from '@/firebase/config';
 import { collection, doc, addDoc, setDoc, getDoc, getDocs, updateDoc, deleteDoc, query, orderBy, limit, serverTimestamp, onSnapshot } from 'firebase/firestore';
+import { where, writeBatch } from 'firebase/firestore';
 import { ref, uploadBytes, getDownloadURL, deleteObject } from 'firebase/storage';
 
 function handleError(op, err) {
@@ -191,4 +192,64 @@ export const ComplaintsAPI = {
   update: (id, data) => updateDocument('complaints', id, data),
   delete: (id) => deleteDocument('complaints', id),
   listen: (cb) => listenCollection('complaints', cb),
+};
+
+// ── Roster entries ────────────────────────────────────────
+export const RosterAPI = {
+  /** Fetch roster entries in [start, end] (inclusive 'YYYY-MM-DD'). Non-swallowing. */
+  getForRange: async (start, end) => {
+    checkDb();
+    const q = query(collection(db, 'rosterEntries'), where('date', '>=', start), where('date', '<=', end));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  },
+
+  /** Live-listen to roster entries in [start, end]. Returns an unsubscribe fn. */
+  listenForRange: (start, end, callback, onError) => {
+    checkDb();
+    const q = query(collection(db, 'rosterEntries'), where('date', '>=', start), where('date', '<=', end));
+    return onSnapshot(
+      q,
+      (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
+      (err) => { if (onError) onError(err); else console.error('[Roster] listenForRange failed:', err.message); },
+    );
+  },
+
+  /** Create or update a roster entry at a deterministic id (merge). */
+  upsert: async (id, data) => {
+    checkDb();
+    await setDoc(doc(db, 'rosterEntries', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+  },
+
+  /** Create a new roster entry with an auto-generated id. */
+  add: async (data) => {
+    checkDb();
+    const r = await addDoc(collection(db, 'rosterEntries'), { ...data, createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+    return r.id;
+  },
+
+  /** Update an existing roster entry (merge). */
+  update: async (id, data) => {
+    checkDb();
+    await updateDoc(doc(db, 'rosterEntries', id), { ...data, updatedAt: serverTimestamp() });
+  },
+
+  /** Delete a roster entry. */
+  delete: async (id) => {
+    checkDb();
+    await deleteDoc(doc(db, 'rosterEntries', id));
+  },
+
+  /** Write many roster entries in batches (≤400 writes/batch). Each entry carries its own deterministic id. */
+  bulkSet: async (entries) => {
+    checkDb();
+    for (let i = 0; i < entries.length; i += 400) {
+      const batch = writeBatch(db);
+      for (const e of entries.slice(i, i + 400)) {
+        const { id, ...data } = e;
+        batch.set(doc(db, 'rosterEntries', id), { ...data, updatedAt: serverTimestamp() }, { merge: true });
+      }
+      await batch.commit();
+    }
+  },
 };

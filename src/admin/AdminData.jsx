@@ -6,6 +6,7 @@
  */
 import { db } from '@/firebase/config';
 import { collection, query, orderBy, limit, getDocs } from 'firebase/firestore';
+import { RosterAPI } from '@/firebase/services';
 
 function mapDocs(snap) {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
@@ -107,4 +108,24 @@ export async function getNotifications() {
 export async function getShiftsByType(type) {
   const docs = await fetchAll('shifts');
   return docs.filter((s) => s.shift === type);
+}
+
+// ── Roster ────────────────────────────────────────────────
+
+/**
+ * Fetch roster entries for a date range (inclusive 'YYYY-MM-DD').
+ * Non-swallowing — errors propagate to the caller.
+ */
+export async function getRosterForRange(start, end) {
+  return RosterAPI.getForRange(start, end);
+}
+
+/**
+ * Fetch all shift templates (the `shifts` collection) WITH their doc id,
+ * unsorted. Non-swallowing — errors propagate to the caller.
+ */
+export async function getShiftTemplates() {
+  if (!db) throw new Error('Firebase not configured');
+  const snap = await getDocs(collection(db, 'shifts'));
+  return mapDocs(snap);
 }
