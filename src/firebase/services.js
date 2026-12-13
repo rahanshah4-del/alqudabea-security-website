@@ -211,7 +211,7 @@ export const RosterAPI = {
     return onSnapshot(
       q,
       (snap) => callback(snap.docs.map((d) => ({ id: d.id, ...d.data() }))),
-      (err) => { if (onError) onError(err); else console.error('[Roster] listenForRange failed:', err.message); },
+      (err) => { if (onError) {onError(err);} else {console.error('[Roster] listenForRange failed:', err.message);} },
     );
   },
 

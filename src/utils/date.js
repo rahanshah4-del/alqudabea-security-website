@@ -60,12 +60,12 @@ export function weekdayIndex(dateStr) {
  * Convert 'HH:MM' to minutes since midnight. Returns NaN for invalid input.
  */
 export function toMinutes(time) {
-  if (typeof time !== 'string') return NaN;
+  if (typeof time !== 'string') {return NaN;}
   const m = time.match(/^(\d{1,2}):(\d{2})$/);
-  if (!m) return NaN;
+  if (!m) {return NaN;}
   const h = Number(m[1]);
   const mm = Number(m[2]);
-  if (h > 23 || mm > 59) return NaN;
+  if (h > 23 || mm > 59) {return NaN;}
   return h * 60 + mm;
 }
 
@@ -89,9 +89,9 @@ export function formatTime(totalMinutes) {
 export function shiftDuration(startTime, endTime) {
   const start = toMinutes(startTime);
   const end = toMinutes(endTime);
-  if (Number.isNaN(start) || Number.isNaN(end)) return NaN;
-  if (end > start) return end - start;
-  if (end < start) return MINUTES_PER_DAY - start + end;
+  if (Number.isNaN(start) || Number.isNaN(end)) {return NaN;}
+  if (end > start) {return end - start;}
+  if (end < start) {return MINUTES_PER_DAY - start + end;}
   return 0;
 }
 

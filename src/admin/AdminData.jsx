@@ -68,7 +68,7 @@ export async function getAttendance() {
 
 // ── Shifts ────────────────────────────────────────────────
 export async function getShifts() {
-  if (!db) return { morning: [], evening: [], night: [] };
+  if (!db) { return { morning: [], evening: [], night: [] }; }
   const snap = await getDocs(collection(db, 'shifts'));
   const docs = mapDocs(snap);
   return {
@@ -125,7 +125,7 @@ export async function getRosterForRange(start, end) {
  * unsorted. Non-swallowing — errors propagate to the caller.
  */
 export async function getShiftTemplates() {
-  if (!db) throw new Error('Firebase not configured');
+  if (!db) { throw new Error('Firebase not configured'); }
   const snap = await getDocs(collection(db, 'shifts'));
   return mapDocs(snap);
 }
