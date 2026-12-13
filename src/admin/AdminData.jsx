@@ -67,7 +67,9 @@ export async function getAttendance() {
 
 // ── Shifts ────────────────────────────────────────────────
 export async function getShifts() {
-  const docs = await fetchAll('shifts');
+  if (!db) return { morning: [], evening: [], night: [] };
+  const snap = await getDocs(collection(db, 'shifts'));
+  const docs = mapDocs(snap);
   return {
     morning: docs.filter((s) => s.shift === 'morning'),
     evening: docs.filter((s) => s.shift === 'evening'),

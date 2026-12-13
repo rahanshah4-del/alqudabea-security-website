@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { Sun, Moon, Sunset, ChevronLeft, ChevronRight, Plus, RefreshCw, X, Check, Edit3, Trash2 } from 'lucide-react';
+import { useState, useEffect, useCallback } from 'react';
+import { Sun, Moon, Sunset, ChevronLeft, ChevronRight, Plus, RefreshCw, X, Check, Edit3, Trash2, AlertTriangle } from 'lucide-react';
 import { SEO } from '@/components/SEO';
 import { cn } from '@/utils/cn';
 import { getShifts } from '@/admin/AdminData';
@@ -14,18 +14,27 @@ const TABS = [
 export default function ShiftsPage() {
   const [shifts, setShifts] = useState({ morning: [], evening: [], night: [] });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [tab, setTab] = useState('morning');
   const [weekOffset, setWeekOffset] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [editId, setEditId] = useState(null);
   const [form, setForm] = useState({ name: '', site: '', time: '', days: 'Sun-Thu', shift: 'morning' });
 
-  useEffect(() => {
-    getShifts().then((data) => {
+  const loadShifts = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await getShifts();
       setShifts({ morning: data.morning || [], evening: data.evening || [], night: data.night || [] });
+    } catch {
+      setError('Failed to load shifts. Please try again.');
+    } finally {
       setLoading(false);
-    }).catch(() => setLoading(false));
+    }
   }, []);
+
+  useEffect(() => { loadShifts(); }, [loadShifts]);
 
   const active = TABS.find((t) => t.id === tab);
   const currentData = shifts[tab];
@@ -38,7 +47,7 @@ export default function ShiftsPage() {
   };
 
   const openAdd = () => { setEditId(null); setForm({ name: '', site: '', time: '', days: 'Sun-Thu', shift: tab }); setShowForm(true); };
-  const openEdit = (s) => { setEditId(s.id); setForm({ name: s.name, site: s.site, time: s.time, days: s.days, shift: tab }); setShowForm(true); };
+  const openEdit = (s) => { setEditId(s.id); setForm({ name: s.name, site: s.site, time: s.time, days: s.days, shift: s.shift }); setShowForm(true); };
 
   const handleSave = async () => {
     if (!form.name.trim() || !form.site.trim() || !form.time.trim()) { return; }
@@ -62,6 +71,8 @@ export default function ShiftsPage() {
   };
 
   const handleDelete = async (shiftKey, id) => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm('Delete this shift? This action cannot be undone.')) return;
     await deleteDocument('shifts', id);
     setShifts((prev) => ({ ...prev, [shiftKey]: prev[shiftKey].filter((s) => s.id !== id) }));
   };
@@ -101,6 +112,8 @@ export default function ShiftsPage() {
 
       {loading ? (
         <div className="py-16 text-center"><div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-accent-500 border-t-transparent" /><p className="mt-4 text-sm text-theme-muted">Loading shifts...</p></div>
+      ) : error ? (
+        <div className="py-16 text-center"><AlertTriangle className="mx-auto h-10 w-10 text-danger-400" /><p className="mt-3 text-sm text-theme-muted">{error}</p><button onClick={loadShifts} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-theme-muted px-4 py-2 text-sm font-medium text-theme-secondary transition-all hover:border-accent-500/30"><RefreshCw className="h-4 w-4" /> Retry</button></div>
       ) : currentData.length === 0 ? (
         <div className="py-16 text-center"><active.icon className={cn('mx-auto h-10 w-10', active.color)} /><p className="mt-3 text-sm text-theme-muted">{totalShifts === 0 ? 'No shifts scheduled yet. Click "Add Shift" to get started.' : 'No shifts in this category.'}</p></div>
       ) : (
